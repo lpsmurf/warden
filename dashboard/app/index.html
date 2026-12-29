@@ -6,7 +6,7 @@
     <title>Warden</title>
     <meta
       name="description"
-      content="Live Stellar Soroban testnet status and oracle spike drill for Warden."
+      content="Live Stellar Soroban testnet status, Ward telemetry, and oracle spike drill for Warden."
     />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -43,12 +43,12 @@
             title="Switch Ward or track a custom Ward ID"
           >
             <span id="ward-crumb-label">WUSDC Demo Ward</span>
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="m6 9 6 6 6-6" />
             </svg>
           </button>
 
-          <!-- Ward Switcher Popover (never pushes page content down) -->
+          <!-- Ward Switcher Popover -->
           <div class="ward-popover" id="ward-popover" hidden>
             <div class="popover-section-label">Registered wards</div>
             <div class="ward-popover-list" id="ward-popover-list"></div>
@@ -70,12 +70,7 @@
         </div>
 
         <div class="header-actions">
-          <button class="btn btn-primary btn-xs" id="run-drill-btn" type="button">
-            Run oracle spike drill
-          </button>
-          <button class="btn btn-ghost btn-xs" id="reset-btn" type="button">
-            Reset
-          </button>
+          <a class="header-nav-link" href="/docs/">Docs</a>
           <a
             class="icon-btn tg-icon-btn"
             id="tg-alerts-link"
@@ -85,8 +80,9 @@
             aria-label="Get Telegram alerts via @WardenREbot"
             title="Get Telegram alerts via @WardenREbot"
           >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <path d="M21.93 3.24a1.2 1.2 0 0 0-1.26-.17L2.64 10.22a1.2 1.2 0 0 0 .06 2.26l4.46 1.56 1.72 5.44a1.2 1.2 0 0 0 2.04.45l2.53-2.55 4.46 3.27a1.2 1.2 0 0 0 1.88-.73l2.63-15.48a1.2 1.2 0 0 0-.49-1.2ZM9.9 14.37l8.22-6.77-6.48 7.82-.32 2.86-1.42-3.91Z" />
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M22 2 11 13" />
+              <path d="m22 2-7 20-4-9-9-4 20-7Z" />
             </svg>
           </a>
           <a
@@ -97,16 +93,8 @@
             aria-label="View Warden on GitHub"
             title="View on GitHub"
           >
-            <svg
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="currentColor"
-              aria-hidden="true"
-            >
-              <path
-                d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z"
-              />
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z" />
             </svg>
           </a>
         </div>
@@ -143,91 +131,184 @@
         <ol class="step-list" id="step-list"></ol>
       </section>
 
-      <!-- Single Calm Row Above Tripwires -->
-      <div class="section-head">
-        <div class="section-head-left">
-          <h1>Tripwires</h1>
-          <span class="section-range mono" id="window-range-label">Last 300 ledgers</span>
-        </div>
-        <div class="section-head-right">
-          <span class="inline-status" id="inline-status">
-            <span class="status-dot accent" id="inline-status-dot" aria-hidden="true"></span>
-            <span id="inline-status-text">Checking...</span>
-          </span>
-          <div class="window-pager" aria-label="Check window range">
-            <button class="pager-btn" id="page-prev" type="button" aria-label="Earlier windows">&lsaquo;</button>
-            <span class="pager-label" id="pager-label">Last 30 windows</span>
-            <button class="pager-btn" id="page-next" type="button" aria-label="Newer windows" disabled>&rsaquo;</button>
-          </div>
-        </div>
-      </div>
-
-      <!-- 4 Tripwire Rows (30 slim squares each) -->
-      <div class="card tripwires-card" id="tripwires-card">
-        <div class="tw-row" data-tw="VaultDrain">
-          <div class="tw-row-head">
-            <div class="tw-row-title">
-              <span class="tw-name">VaultDrain</span>
-              <span class="tw-pct mono">--</span>
+      <div class="app-layout">
+        <!-- Main Column: Tripwires + On-chain Calls -->
+        <div class="app-main">
+          <section class="panel-section">
+            <div class="section-head">
+              <div class="section-head-left">
+                <h1>Tripwires</h1>
+                <span class="section-range mono" id="window-range-label">Last 300 ledgers</span>
+              </div>
+              <div class="section-head-right">
+                <span class="inline-status" id="inline-status">
+                  <span class="status-dot accent" id="inline-status-dot" aria-hidden="true"></span>
+                  <span id="inline-status-text">Checking...</span>
+                </span>
+                <div class="window-pager" aria-label="Check window range">
+                  <button class="pager-btn" id="page-prev" type="button" aria-label="Earlier windows">&lsaquo;</button>
+                  <span class="pager-label" id="pager-label">Last 30 windows</span>
+                  <button class="pager-btn" id="page-next" type="button" aria-label="Newer windows" disabled>&rsaquo;</button>
+                </div>
+              </div>
             </div>
-            <span class="tw-desc">outflow vs TVL</span>
-          </div>
-          <div class="sq-grid" aria-label="VaultDrain last 30 check windows"></div>
-        </div>
-        <div class="tw-row" data-tw="AdminChange">
-          <div class="tw-row-head">
-            <div class="tw-row-title">
-              <span class="tw-name">AdminChange</span>
-              <span class="tw-pct mono">--</span>
+
+            <!-- 4 Tripwire Rows (live reading vs threshold + state label + 30 squares) -->
+            <div class="card tripwires-card" id="tripwires-card">
+              <div class="tw-row" data-tw="VaultDrain">
+                <div class="tw-row-head">
+                  <div class="tw-row-title">
+                    <span class="tw-name">VaultDrain</span>
+                    <span class="tw-state-badge ok" data-tw-state>OK</span>
+                    <span class="tw-pct mono">--</span>
+                  </div>
+                  <div class="tw-row-meta">
+                    <span class="tw-reading mono" data-tw-reading>--</span>
+                    <span class="tw-desc">outflow vs TVL</span>
+                  </div>
+                </div>
+                <div class="sq-grid" aria-label="VaultDrain last 30 check windows"></div>
+              </div>
+
+              <div class="tw-row" data-tw="AdminChange">
+                <div class="tw-row-head">
+                  <div class="tw-row-title">
+                    <span class="tw-name">AdminChange</span>
+                    <span class="tw-state-badge ok" data-tw-state>OK</span>
+                    <span class="tw-pct mono">--</span>
+                  </div>
+                  <div class="tw-row-meta">
+                    <span class="tw-reading mono" data-tw-reading>--</span>
+                    <span class="tw-desc">admin key watch</span>
+                  </div>
+                </div>
+                <div class="sq-grid" aria-label="AdminChange last 30 check windows"></div>
+              </div>
+
+              <div class="tw-row" data-tw="OracleDeviation">
+                <div class="tw-row-head">
+                  <div class="tw-row-title">
+                    <span class="tw-name">OracleDeviation</span>
+                    <span class="tw-state-badge ok" data-tw-state>OK</span>
+                    <span class="tw-pct mono">--</span>
+                  </div>
+                  <div class="tw-row-meta">
+                    <span class="tw-reading mono" data-tw-reading>--</span>
+                    <span class="tw-desc">USTRY/USD SEP-40</span>
+                  </div>
+                </div>
+                <div class="sq-grid" aria-label="OracleDeviation last 30 check windows"></div>
+              </div>
+
+              <div class="tw-row" data-tw="OracleStale">
+                <div class="tw-row-head">
+                  <div class="tw-row-title">
+                    <span class="tw-name">OracleStale</span>
+                    <span class="tw-state-badge ok" data-tw-state>OK</span>
+                    <span class="tw-pct mono">--</span>
+                  </div>
+                  <div class="tw-row-meta">
+                    <span class="tw-reading mono" data-tw-reading>--</span>
+                    <span class="tw-desc">price freshness</span>
+                  </div>
+                </div>
+                <div class="sq-grid" aria-label="OracleStale last 30 check windows"></div>
+              </div>
             </div>
-            <span class="tw-desc">admin key watch</span>
-          </div>
-          <div class="sq-grid" aria-label="AdminChange last 30 check windows"></div>
-        </div>
-        <div class="tw-row" data-tw="OracleDeviation">
-          <div class="tw-row-head">
-            <div class="tw-row-title">
-              <span class="tw-name">OracleDeviation</span>
-              <span class="tw-pct mono">--</span>
+
+            <!-- Legend + Source Meta -->
+            <div class="legend-bar" aria-label="Status legend">
+              <div class="legend-row">
+                <span class="legend-item"><i class="swatch ok"></i>All OK</span>
+                <span class="legend-item"><i class="swatch rejected"></i>Fake report rejected</span>
+                <span class="legend-item"><i class="swatch lockdown"></i>Lockdown fired</span>
+                <span class="legend-item"><i class="swatch nodata"></i>No data</span>
+              </div>
+              <span class="legend-meta mono" id="calls-meta">10 ledgers / square</span>
             </div>
-            <span class="tw-desc">USTRY/USD SEP-40</span>
-          </div>
-          <div class="sq-grid" aria-label="OracleDeviation last 30 check windows"></div>
-        </div>
-        <div class="tw-row" data-tw="OracleStale">
-          <div class="tw-row-head">
-            <div class="tw-row-title">
-              <span class="tw-name">OracleStale</span>
-              <span class="tw-pct mono">--</span>
+          </section>
+
+          <!-- Floating Square Tooltip -->
+          <div class="sq-tooltip" id="sq-tooltip" role="tooltip" hidden></div>
+
+          <!-- Real On-chain Calls -->
+          <section class="panel-section">
+            <div class="section-head calls-head">
+              <div class="section-head-left">
+                <h2>Calls</h2>
+                <span class="section-range mono" id="calls-sub-meta">On-chain guardian events</span>
+              </div>
+              <span class="section-range mono" id="latest-ledger-meta">Checked at ledger --</span>
             </div>
-            <span class="tw-desc">price freshness</span>
-          </div>
-          <div class="sq-grid" aria-label="OracleStale last 30 check windows"></div>
+
+            <div class="incidents-feed" id="calls-list" role="log" aria-live="polite">
+              <div class="card">
+                <div class="empty-state">Loading on-chain guardian events...</div>
+              </div>
+            </div>
+          </section>
         </div>
-      </div>
 
-      <!-- Compact Legend + Window Meta -->
-      <div class="legend-bar" aria-label="Status legend">
-        <div class="legend-row">
-          <span class="legend-item"><i class="swatch ok"></i>All OK</span>
-          <span class="legend-item"><i class="swatch rejected"></i>Fake report rejected</span>
-          <span class="legend-item"><i class="swatch lockdown"></i>Lockdown fired</span>
-          <span class="legend-item"><i class="swatch nodata"></i>No data</span>
-        </div>
-        <span class="legend-meta mono" id="calls-meta">10 ledgers / square</span>
-      </div>
+        <!-- Right Rail: Live Ward Telemetry + Drill Controls -->
+        <aside class="app-rail" aria-label="Ward telemetry and drill controls">
+          <section class="card rail-card ward-card">
+            <div class="rail-card-head">
+              <span class="rail-label">Protected Ward</span>
+              <span class="ward-state-pill ok" id="ward-state-pill">
+                <span class="status-dot accent" id="ward-state-dot" aria-hidden="true"></span>
+                <span id="ward-state-label">Armed</span>
+              </span>
+            </div>
 
-      <!-- Floating Square Tooltip -->
-      <div class="sq-tooltip" id="sq-tooltip" role="tooltip" hidden></div>
+            <div class="ward-hero-metric">
+              <div class="metric-label">Vault TVL (WUSDC)</div>
+              <div class="metric-primary mono" id="ward-tvl-val">--</div>
+              <div class="metric-sub" id="ward-state-sub">Watching 4 tripwires on Stellar testnet</div>
+            </div>
 
-      <!-- Calls -->
-      <div class="section-head calls-head">
-        <h2>Calls</h2>
-        <span class="section-range mono" id="latest-ledger-meta">ledger --</span>
-      </div>
+            <div class="rail-metrics-row">
+              <div class="metric-tile">
+                <div class="metric-label">USTRY / USD</div>
+                <div class="metric-value mono" id="ward-oracle-val">--</div>
+                <div class="metric-hint mono" id="ward-oracle-age">--</div>
+              </div>
+              <div class="metric-tile">
+                <div class="metric-label">Rolling outflow</div>
+                <div class="metric-value mono" id="ward-outflow-val">--</div>
+                <div class="metric-hint mono" id="ward-outflow-limit">limit 20%</div>
+              </div>
+            </div>
 
-      <div class="incidents-feed" id="calls-list" role="log" aria-live="polite">
-        <div class="empty-state">Loading watcher checks and on-chain events...</div>
+            <div class="rail-contracts">
+              <div class="contract-row">
+                <span class="contract-key">Ward</span>
+                <a class="ext-link mono" id="rail-ward-link" href="#" target="_blank" rel="noopener noreferrer">--</a>
+              </div>
+              <div class="contract-row">
+                <span class="contract-key">Guardian</span>
+                <a class="ext-link mono" id="rail-guardian-link" href="#" target="_blank" rel="noopener noreferrer">--</a>
+              </div>
+            </div>
+          </section>
+
+          <section class="card rail-card drill-card">
+            <div class="rail-card-head">
+              <h2 class="rail-title">Oracle spike drill</h2>
+              <span class="rail-meta mono">Testnet</span>
+            </div>
+            <p class="drill-copy">
+              Sends a fake report (rejected on-chain), pushes USTRY/USD 10x, and watches the guardian re-check and fire lockdown.
+            </p>
+            <div class="drill-actions">
+              <button class="btn btn-primary btn-sm drill-primary-btn" id="run-drill-btn" type="button">
+                Run oracle spike drill
+              </button>
+              <button class="btn btn-ghost btn-sm" id="reset-btn" type="button">
+                Reset
+              </button>
+            </div>
+          </section>
+        </aside>
       </div>
     </main>
 

@@ -265,6 +265,17 @@ function formatPrice(raw: bigint, decimals: number): string {
   return `$${whole.toString()}.${frac}`;
 }
 
+function formatTokenAmount(raw: bigint, decimals = 7): string {
+  const factor = 10n ** BigInt(decimals);
+  const whole = raw / factor;
+  const frac = ((raw < 0n ? -raw : raw) % factor)
+    .toString()
+    .padStart(decimals, "0")
+    .slice(0, 2);
+  const wholeStr = whole.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  return `${wholeStr}.${frac}`;
+}
+
 function formatAge(secs: number): string {
   if (secs < 2) return "just now";
   if (secs < 60) return `${secs}s ago`;
@@ -775,26 +786,34 @@ function renderStatusBanner(
   const ledgerEl = el("banner-ledger");
   const inlineDot = el("inline-status-dot");
   const inlineText = el("inline-status-text");
+  const railPill = el("ward-state-pill");
+  const railDot = el("ward-state-dot");
+  const railLabel = el("ward-state-label");
+  const railSub = el("ward-state-sub");
 
-  el("latest-ledger-meta").textContent = `ledger ${latestLedger}`;
+  el("latest-ledger-meta").textContent = `Checked at ledger ${latestLedger}`;
   ledgerEl.textContent = `ledger ${latestLedger}`;
 
   if (isActionRunning && activeActionKind === "drill") {
     banner.hidden = false;
     banner.className = "alert-strip drilling";
-    alertDot.className = "status-dot warn pulse";
+    alertDot.className = "status-dot warn";
     title.textContent = "Drill running";
     sub.textContent =
       activeStepSummary || "Executing live oracle spike drill on Stellar Testnet";
-    inlineDot.className = "status-dot warn pulse";
+    inlineDot.className = "status-dot warn";
     inlineText.textContent = "Drill running";
+    railPill.className = "ward-state-pill drilling";
+    railDot.className = "status-dot warn";
+    railLabel.textContent = "Drill running";
+    railSub.textContent = activeStepSummary || "Running live testnet drill";
     return;
   }
 
   if (isPaused) {
     banner.hidden = false;
     banner.className = "alert-strip lockdown";
-    alertDot.className = "status-dot danger pulse";
+    alertDot.className = "status-dot danger";
     title.textContent = "Lockdown fired";
     const remLedgers = Math.max(0, holdUntil - latestLedger);
     const holdText =
@@ -807,12 +826,16 @@ function renderStatusBanner(
       ? ` · <a href="${explorerUrl}/tx/${latestLockdown.txHash}" target="_blank" rel="noopener noreferrer">${shortHash(latestLockdown.txHash)} &nearr;</a>`
       : "";
     sub.innerHTML = `${escapeHtml(kindLabel)} · ledger ${lockLedger} · ${escapeHtml(holdText)}${txPart}`;
-    inlineDot.className = "status-dot danger pulse";
+    inlineDot.className = "status-dot danger";
     inlineText.textContent = "In lockdown";
+    railPill.className = "ward-state-pill lockdown";
+    railDot.className = "status-dot danger";
+    railLabel.textContent = "In lockdown";
+    railSub.textContent = `${kindLabel} · ${holdText}`;
     return;
   }
 
-  // Armed: hide the top alert strip and show quiet inline status
+  // Armed: hide the top alert strip and show quiet inline + rail status
   banner.hidden = true;
   inlineDot.className =
     okTripwiresCount === 4 ? "status-dot accent" : "status-dot warn";
@@ -820,6 +843,15 @@ function renderStatusBanner(
     okTripwiresCount === 4
       ? "All 4 tripwires OK"
       : `${okTripwiresCount} of 4 tripwires OK`;
+  railPill.className =
+    okTripwiresCount === 4 ? "ward-state-pill ok" : "ward-state-pill drilling";
+  railDot.className =
+    okTripwiresCount === 4 ? "status-dot accent" : "status-dot warn";
+  railLabel.textContent = okTripwiresCount === 4 ? "Armed" : "Attention";
+  railSub.textContent =
+    okTripwiresCount === 4
+      ? "Watching 4 tripwires on Stellar testnet"
+      : `${okTripwiresCount} of 4 tripwires OK on live check`;
 }
 
 function renderTripwiresSection(
@@ -827,6 +859,7 @@ function renderTripwiresSection(
   mergedEvents: ChainEvent[],
   tripwires: Tripwire[],
   trippedMap: Record<TripwireKind, boolean>,
+  readingsMap: Record<TripwireKind, string>,
   explorerUrl: string
 ): void {
   let rangeStart = 0;
@@ -846,6 +879,20 @@ function renderTripwiresSection(
     const { squares, okPct } = result;
     rangeStart = result.rangeStart;
     rangeEnd = result.rangeEnd;
+
+    const stateEl = row.querySelector<HTMLElement>("[data-tw-state]");
+    if (stateEl) {
+      const isTripped = trippedMap[kind];
+      stateEl.textContent = isTripped ? "Tripped" : "OK";
+      stateEl.className = isTripped
+        ? "tw-state-badge tripped"
+        : "tw-state-badge ok";
+    }
+
+    const readingEl = row.querySelector<HTMLElement>("[data-tw-reading]");
+    if (readingEl) {
+      readingEl.textContent = readingsMap[kind] ?? "--";
+    }
 
     const pctEl = row.querySelector<HTMLElement>(".tw-pct");
     if (pctEl) {
@@ -1108,6 +1155,11 @@ async function poll(config: DashboardConfig): Promise<void> {
       Boolean(drainTw) &&
       outflow > 0n &&
       outflow * 10_000n > drainBase * drainThreshold;
+    const drainPct =
+      drainBase > 0n
+        ? Number((outflow * 10_000n) / drainBase) / 100
+        : 0;
+    const drainLimitPct = Number(drainThreshold) / 100;
 
     const adminTripped =
       Boolean(currentAdmin) &&
@@ -1125,11 +1177,39 @@ async function poll(config: DashboardConfig): Promise<void> {
       Boolean(staleTw) &&
       (oracleAgeSecs === null ? true : oracleAgeSecs > staleMaxSecs);
 
+    // Populate live Ward telemetry rail
+    el("ward-tvl-val").textContent = `${formatTokenAmount(tvl)} ${config.tokenSymbol ?? "WUSDC"}`;
+    el("ward-oracle-val").textContent = oracleLast
+      ? formatPrice(oracleLast.price, oracleDecimals)
+      : "--";
+    el("ward-oracle-age").textContent =
+      oracleAgeSecs !== null ? formatAge(oracleAgeSecs) : "no price";
+    el("ward-outflow-val").textContent = `${drainPct.toFixed(1)}%`;
+    el("ward-outflow-limit").textContent = `limit ${drainLimitPct.toFixed(0)}%`;
+
+    const railWardLink = el<HTMLAnchorElement>("rail-ward-link");
+    railWardLink.textContent = shortAddr(wardId);
+    railWardLink.href = `${config.explorerUrl}/contract/${wardId}`;
+
+    const railGuardLink = el<HTMLAnchorElement>("rail-guardian-link");
+    railGuardLink.textContent = shortAddr(config.guardianContractId);
+    railGuardLink.href = `${config.explorerUrl}/contract/${config.guardianContractId}`;
+
     const trippedMap: Record<TripwireKind, boolean> = {
       VaultDrain: drainTripped,
       AdminChange: adminTripped,
       OracleDeviation: devTripped,
       OracleStale: staleTripped,
+    };
+
+    const readingsMap: Record<TripwireKind, string> = {
+      VaultDrain: `${drainPct.toFixed(1)}% / ${drainLimitPct.toFixed(0)}%`,
+      AdminChange: adminTripped ? "Admin changed" : "Admin match",
+      OracleDeviation: `${(devEval.bps / 100).toFixed(1)}% / ${(devThresholdBps / 100).toFixed(0)}%`,
+      OracleStale:
+        oracleAgeSecs !== null
+          ? `${oracleAgeSecs}s / ${staleMaxSecs}s`
+          : `-- / ${staleMaxSecs}s`,
     };
 
     const okTripwiresCount = TRIPWIRE_ORDER.filter((k) => !trippedMap[k]).length;
@@ -1169,7 +1249,7 @@ async function poll(config: DashboardConfig): Promise<void> {
         }
       : null;
 
-    // 1. Render Status Banner
+    // 1. Render Status Banner + Rail Status
     renderStatusBanner(
       isPaused,
       holdUntil,
@@ -1179,41 +1259,25 @@ async function poll(config: DashboardConfig): Promise<void> {
       config.explorerUrl
     );
 
-    // 2. Render 4 Tripwire 30-square rows
+    // 2. Render 4 Tripwire 30-square rows with live readings
     renderTripwiresSection(
       latestLedger,
       mergedEvents,
       tripwires,
       trippedMap,
+      readingsMap,
       config.explorerUrl
     );
 
-    // Record live CHECK call on new ledger
+    // Track last checked ledger in header instead of cluttering Calls with synthetic Check rows
     if (latestLedger > lastCheckLedger) {
       lastCheckLedger = latestLedger;
-      watcherCheckRows.unshift({
-        key: `chk:${latestLedger}`,
-        ledger: latestLedger,
-        tsMs: Date.now(),
-        tag: "Check",
-        tagClass: okTripwiresCount === 4 ? "tag-muted" : "tag-warn",
-        title:
-          okTripwiresCount === 4
-            ? "All 4 tripwires checked OK"
-            : `${okTripwiresCount} of 4 tripwires OK on live check`,
-        subtitle: `Watchers · ledger ${latestLedger}`,
-      });
-      if (watcherCheckRows.length > 6) {
-        watcherCheckRows = watcherCheckRows.slice(0, 6);
-      }
     }
 
-    // 3. Render Incident-style Calls list
+    // 3. Render real on-chain guardian Calls list
     const incidentRows = mergedEvents
       .map((ev) => eventToIncidentRow(ev, tripwires))
-      .filter((r): r is IncidentRow => r !== null);
-
-    const allCalls = [...incidentRows, ...watcherCheckRows]
+      .filter((r): r is IncidentRow => r !== null)
       .sort((a, b) => {
         if (b.ledger !== a.ledger) return b.ledger - a.ledger;
         return b.tsMs - a.tsMs;
@@ -1221,10 +1285,10 @@ async function poll(config: DashboardConfig): Promise<void> {
       .slice(0, MAX_INCIDENT_ROWS);
 
     el("calls-meta").textContent = liveOk
-      ? `Live · ${allCalls.length} recent`
-      : `Snapshot fallback · ${allCalls.length} recent`;
+      ? `Live · ${incidentRows.length} on-chain`
+      : `Snapshot fallback · ${incidentRows.length} on-chain`;
 
-    renderIncidentsList(allCalls, config.explorerUrl);
+    renderIncidentsList(incidentRows, config.explorerUrl);
   } catch (err) {
     showNotice(
       `Could not reach Stellar testnet RPC (${escapeHtml((err as Error).message)}). Retrying every 5 seconds.`,
