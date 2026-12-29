@@ -292,14 +292,10 @@ function normalizeKind(raw: unknown): TripwireKind {
     const keys = Object.keys(raw as Record<string, unknown>);
     if (keys.length > 0) s = keys[0];
   }
-  if (
-    s === "VaultDrain" ||
-    s === "AdminChange" ||
-    s === "OracleDeviation" ||
-    s === "OracleStale"
-  ) {
-    return s;
-  }
+  if (s === "1" || s === "VaultDrain") return "VaultDrain";
+  if (s === "2" || s === "AdminChange") return "AdminChange";
+  if (s === "3" || s === "OracleDeviation") return "OracleDeviation";
+  if (s === "4" || s === "OracleStale") return "OracleStale";
   return "OracleDeviation";
 }
 
