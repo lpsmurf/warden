@@ -22,6 +22,10 @@
     "api/telegram-webhook.ts": {
       "maxDuration": 15,
       "includeFiles": "public/config.json"
+    },
+    "api/badge.ts": {
+      "maxDuration": 15,
+      "includeFiles": "public/config.json"
     }
   },
   "crons": [

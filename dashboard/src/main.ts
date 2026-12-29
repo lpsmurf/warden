@@ -1634,6 +1634,55 @@ async function boot(): Promise<void> {
     fadeAndHide(el("stepper-panel"));
   });
 
+  // Secured by Warden badge modal
+  const badgeModal = el("badge-modal");
+  const openBadgeModal = () => {
+    const wardId = currentWardId || config.wardContractId;
+    const origin =
+      window.location.hostname === "127.0.0.1" ||
+      window.location.hostname === "localhost"
+        ? "https://warden.cefo.dev"
+        : window.location.origin;
+    const badgeUrl = `${origin}/api/badge?ward=${wardId}`;
+    const pageUrl = `${origin}/app/?ward=${wardId}`;
+    const previewImg = el<HTMLImageElement>("badge-preview-img");
+    previewImg.src = `/api/badge?ward=${wardId}`;
+
+    el("badge-html-code").textContent = `<a href="${pageUrl}" target="_blank" rel="noopener noreferrer">\n  <img src="${badgeUrl}" alt="Secured by Warden" height="32" />\n</a>`;
+    el("badge-md-code").textContent = `[![Secured by Warden](${badgeUrl})](${pageUrl})`;
+    el("badge-skill-code").textContent = `Read ${origin}/SKILL.md and integrate Warden into this Soroban contract on Stellar testnet.`;
+
+    badgeModal.hidden = false;
+    animateSheetEntrance(badgeModal.querySelector(".modal-card"));
+  };
+  const closeBadgeModal = () => {
+    badgeModal.hidden = true;
+  };
+  el("open-badge-btn").addEventListener("click", openBadgeModal);
+  el("close-badge-btn").addEventListener("click", closeBadgeModal);
+  badgeModal.addEventListener("click", (e) => {
+    if (e.target === badgeModal) closeBadgeModal();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !badgeModal.hidden) closeBadgeModal();
+  });
+  badgeModal.querySelectorAll<HTMLButtonElement>("[data-copy-target]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const targetId = btn.dataset.copyTarget ?? "";
+      const text = document.getElementById(targetId)?.textContent ?? "";
+      try {
+        await navigator.clipboard.writeText(text);
+        const orig = btn.textContent;
+        btn.textContent = "Copied";
+        setTimeout(() => {
+          btn.textContent = orig;
+        }, 1200);
+      } catch {
+        btn.textContent = "Error";
+      }
+    });
+  });
+
   // Calm motion: sticky header backdrop and one subtle row entrance
   initStickyNavMotion(".site-header");
   if (!prefersReducedMotion()) {
