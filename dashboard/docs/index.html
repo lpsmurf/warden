@@ -385,6 +385,36 @@ npm --prefix watcher run test-alert</code></pre>
   --id "${GUARDIAN_ID}" --source-account "${ADMIN_SECRET}" --network testnet \
   -- all_clear --ward "${WARD_ID}"</code></pre>
             </div>
+            <p>
+              <strong>Is there a max pause duration?</strong> No automatic max expiry is enforced by default.
+              <code>hold_ledgers</code> is a <em>minimum</em> cooldown so a contract cannot be unpaused mid-attack; after
+              the hold ends, the Ward stays paused until the protocol admin sends <code>all_clear</code> so an unfixed
+              exploit does not automatically re-open.
+            </p>
+            <p>
+              If your protocol wants a hard upper bound (for example, to guarantee users can never be locked out if an
+              admin key is lost), store <code>PausedAt</code> in <code>pause()</code> and add an optional
+              <code>MAX_PAUSE_LEDGERS</code> ceiling inside your Ward's <code>is_paused()</code> check:
+            </p>
+            <div class="code-card">
+              <div class="code-card-head">
+                <span class="code-card-label">Optional max-pause ceiling (Ward contract)</span>
+                <div class="code-card-actions">
+                  <span class="code-lang">rust</span>
+                  <button class="code-copy-btn" type="button">Copy</button>
+                </div>
+              </div>
+              <pre><code>// Example: ~7 days on Stellar (~5s/ledger = 120_960 ledgers)
+const MAX_PAUSE_LEDGERS: u32 = 120_960;
+
+pub fn is_paused(env: Env) -&gt; bool {
+    if !env.storage().instance().get(&amp;DataKey::Paused).unwrap_or(false) {
+        return false;
+    }
+    let paused_at: u32 = env.storage().instance().get(&amp;DataKey::PausedAt).unwrap_or(0);
+    env.ledger().sequence() &lt; paused_at.saturating_add(MAX_PAUSE_LEDGERS)
+}</code></pre>
+            </div>
           </section>
 
           <section class="doc-section">

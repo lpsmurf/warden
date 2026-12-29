@@ -287,6 +287,22 @@ No. The guardian never trusts a watcher's numbers. When `report()` is called, th
 **Who can unpause a Ward?**
 Only the registered Ward admin, and only after the hold expires. Watchers cannot unpause, and the guardian owner cannot unpause your Ward.
 
+**Is there a maximum time a pause can last?**
+By default, no. `hold_ledgers` is a minimum cooldown so a contract cannot be unpaused mid-attack; once the hold ends, the Ward stays paused until the Ward admin sends `all_clear` so an unfixed exploit does not automatically re-open. If your protocol wants a hard upper bound for lost-admin protection, store `PausedAt` inside `pause()` and enforce an optional `MAX_PAUSE_LEDGERS` ceiling in `is_paused()`:
+
+```rust
+// Example: ~7 days on Stellar (~5s/ledger = 120_960 ledgers)
+const MAX_PAUSE_LEDGERS: u32 = 120_960;
+
+pub fn is_paused(env: Env) -> bool {
+    if !env.storage().instance().get(&DataKey::Paused).unwrap_or(false) {
+        return false;
+    }
+    let paused_at: u32 = env.storage().instance().get(&DataKey::PausedAt).unwrap_or(0);
+    env.ledger().sequence() < paused_at.saturating_add(MAX_PAUSE_LEDGERS)
+}
+```
+
 **What does it cost?**
 Standard Stellar Soroban network fees only. Normal ledger polling uses `simulateTransaction` over RPC and costs zero XLM. You only pay transaction fees when registering a Ward, adding tripwires, submitting a `report()`, or running `all_clear()`.
 

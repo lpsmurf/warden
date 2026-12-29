@@ -251,3 +251,6 @@ stellar contract invoke \
   -- all_clear \
   --ward "${WARD_ID}"
 ```
+
+**Pause duration:** `hold_ledgers` is a *minimum* cooldown so a contract cannot be unpaused mid-attack. By default there is no automatic max expiry: after the hold ends, the Ward stays paused until the Ward admin calls `all_clear` so an unfixed bug does not re-open. If a protocol wants a hard ceiling for lost-admin protection, store `PausedAt` in `pause()` and return `false` from `is_paused()` once `env.ledger().sequence() >= paused_at.saturating_add(MAX_PAUSE_LEDGERS)`.
+
