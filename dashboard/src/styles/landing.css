@@ -315,7 +315,7 @@
   white-space: nowrap;
 }
 
-/* Live Wards on Testnet */
+/* Secured by Warden strip */
 .wards-band {
   padding: 32px 0;
   border-bottom: 1px solid var(--border-subtle);
@@ -323,17 +323,32 @@
 
 .wards-bar-head {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
-  gap: 16px;
+  gap: 12px 16px;
   flex-wrap: wrap;
   margin-bottom: 16px;
 }
 
-.wards-bar-label {
-  font-family: var(--mono);
-  font-size: 12px;
-  color: var(--text-muted);
+.wards-bar-title {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.wards-bar-kicker {
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: -0.015em;
+  color: var(--text);
+  line-height: 1.25;
+}
+
+.wards-bar-sub {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+  line-height: 1.4;
 }
 
 .wards-grid {
