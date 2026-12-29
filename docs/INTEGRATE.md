@@ -99,7 +99,7 @@ if Self::is_paused(env.clone()) {
 
 ## Step 2: Register with the guardian
 
-Register your Ward with the deployed testnet guardian (`CAX2PQGS7FHYX3AGLWWZBE66SC5SBZHLMWP3PGDOBSV72UMQSLQ3EQ6B`, or your own guardian deployment):
+Register your Ward with the deployed testnet guardian (`CDGDVDU4LGMBETANA4ASOAST5HNQZCOEEQTXEH6WTVA2MU62USD47AD5`, or your own guardian deployment):
 
 ```bash
 stellar contract invoke \

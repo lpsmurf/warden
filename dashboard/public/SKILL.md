@@ -11,11 +11,18 @@ Use this skill to protect a Stellar Soroban contract (a **Ward**) with **Warden*
 
 - **Network**: Stellar Testnet (`Test SDF Network ; September 2015`)
 - **RPC**: `https://soroban-testnet.stellar.org`
-- **Guardian contract ID**: `CAX2PQGS7FHYX3AGLWWZBE66SC5SBZHLMWP3PGDOBSV72UMQSLQ3EQ6B`
+- **Guardian contract ID**: `CDGDVDU4LGMBETANA4ASOAST5HNQZCOEEQTXEH6WTVA2MU62USD47AD5`
 - **Live app**: `https://warden.cefo.dev/app/`
 - **Telegram alerts bot**: `https://t.me/WardenREbot`
 
-## Step 1: Add the minimal Ward pause hook to the contract
+## Choose your integration mode
+
+- **Option A: Active Lockdown (recommended for new or upgradeable contracts)**
+  Add the 20-line pause hook (Step 1) and call `register_ward`. When a tripwire fires, the guardian re-checks on-chain and pauses your contract automatically.
+- **Option B: Monitor-only (for already-deployed, non-upgradeable, or zero-admin contracts)**
+  Skip Step 1 completely (zero contract edits, zero redeploys). Jump straight to Step 2 and call `register_monitor` instead of `register_ward`. The guardian still re-checks every reported tripwire on-chain, emits verified alert events, powers your live status page, and sends Telegram alerts without calling `pause()`.
+
+## Step 1: Add the minimal Ward pause hook (Option A only)
 
 Find the protocol's main Soroban contract (`contracts/*/src/lib.rs`) and check whether it already has `admin`, `pause`, `unpause`, and `is_paused`.
 
@@ -33,7 +40,7 @@ pub trait WardInterface {
 }
 ```
 
-Add `Guardian`, `Paused`, and `HoldUntil` keys to the contract's `DataKey` enum (and `NotInitialized`, `NotGuardian`, `NotAdmin`, `HoldActive`, `Paused` to its error enum), store the guardian address (`CAX2PQGS7FHYX3AGLWWZBE66SC5SBZHLMWP3PGDOBSV72UMQSLQ3EQ6B` on testnet) in `init` or a setter, and add these three functions:
+Add `Guardian`, `Paused`, and `HoldUntil` keys to the contract's `DataKey` enum (and `NotInitialized`, `NotGuardian`, `NotAdmin`, `HoldActive`, `Paused` to its error enum), store the guardian address (`CDGDVDU4LGMBETANA4ASOAST5HNQZCOEEQTXEH6WTVA2MU62USD47AD5` on testnet) in `init` or a setter, and add these functions:
 
 ```rust
 pub fn pause(env: Env, caller: Address, hold_until: u32) -> Result<(), WardError> {
@@ -114,13 +121,13 @@ Run `cargo test` and verify all existing tests plus a unit test for `pause` / `u
 Set the environment variables (never commit secret keys):
 
 ```bash
-export GUARDIAN_ID="CAX2PQGS7FHYX3AGLWWZBE66SC5SBZHLMWP3PGDOBSV72UMQSLQ3EQ6B"
+export GUARDIAN_ID="CDGDVDU4LGMBETANA4ASOAST5HNQZCOEEQTXEH6WTVA2MU62USD47AD5"
 export WARD_ID="<YOUR_DEPLOYED_WARD_CONTRACT_ID>"
 export ADMIN_PUBLIC="<YOUR_ADMIN_G_ADDRESS>"
 export ADMIN_SECRET="<YOUR_ADMIN_S_SECRET_OR_STELLAR_KEY_ALIAS>"
 ```
 
-Register the Ward on the guardian:
+**Option A (Active Lockdown)**: verifies `ward.admin() == ADMIN_PUBLIC` on-chain:
 
 ```bash
 stellar contract invoke \
@@ -128,6 +135,18 @@ stellar contract invoke \
   --source-account "${ADMIN_SECRET}" \
   --network testnet \
   -- register_ward \
+  --ward "${WARD_ID}" \
+  --admin "${ADMIN_PUBLIC}"
+```
+
+**Option B (Monitor-only, zero contract edits)**: works for already-deployed, non-upgradeable, or zero-admin contracts:
+
+```bash
+stellar contract invoke \
+  --id "${GUARDIAN_ID}" \
+  --source-account "${ADMIN_SECRET}" \
+  --network testnet \
+  -- register_monitor \
   --ward "${WARD_ID}" \
   --admin "${ADMIN_PUBLIC}"
 ```
@@ -204,7 +223,7 @@ Once registered, the Ward is automatically discovered on the Warden live app wit
 
 - **Live status page**: `https://warden.cefo.dev/app/?ward=<WARD_ID>`
 - **Telegram alerts**: Open `https://t.me/WardenREbot` and send `/watch <WARD_ID>` to receive live notifications for rejected fake reports, confirmed lockdowns, and all-clear unpauses.
-- **Watcher note (testnet MVP)**: The shared testnet guardian uses a watcher allowlist (`add_watcher`). Warden's allowlisted watcher automatically discovers and monitors every registered Ward; if you want to run your own watcher against `CAX2PQ...EQ6B`, share your watcher public key (`G...`) to be allowlisted, or deploy your own guardian from `github.com/mayorXBT/warden`.
+- **Watcher note (testnet MVP)**: The shared testnet guardian uses a watcher allowlist (`add_watcher`). Warden's allowlisted watcher automatically discovers and monitors every registered Ward; if you want to run your own watcher against `CDGDVD...7AD5`, share your watcher public key (`G...`) to be allowlisted, or deploy your own guardian from `github.com/mayorXBT/warden`.
 
 Add the live **Secured by Warden** badge (reads live on-chain state from the guardian and links straight to the protocol's status page):
 

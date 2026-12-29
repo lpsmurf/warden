@@ -100,6 +100,7 @@ pub struct Tripwire {
 pub struct WardRecord {
     pub address: Address,
     pub registered_admin: Address,
+    pub pause_enabled: bool,
     pub in_lockdown: bool,
     pub hold_until: u32,
     pub last_tripwire_id: u32,
@@ -264,6 +265,43 @@ impl GuardianContract {
         let record = WardRecord {
             address: ward.clone(),
             registered_admin: admin.clone(),
+            pause_enabled: true,
+            in_lockdown: false,
+            hold_until: 0,
+            last_tripwire_id: 0,
+            tripwire_ids: Vec::new(&env),
+        };
+        env.storage().persistent().set(&key, &record);
+        env.storage().persistent().extend_ttl(&key, 17_280, 518_400);
+
+        let mut list: Vec<Address> = env
+            .storage()
+            .instance()
+            .get(&DataKey::WardList)
+            .unwrap_or_else(|| Vec::new(&env));
+        list.push_back(ward.clone());
+        env.storage().instance().set(&DataKey::WardList, &list);
+
+        WardRegisteredEvent { ward, admin }.publish(&env);
+        Ok(())
+    }
+
+    /// Register an already-deployed or non-upgradeable contract in Monitor-only mode.
+    /// No pause hook is required on the target contract: the Guardian still re-checks
+    /// every reported tripwire on-chain and emits verified alert events without calling pause().
+    pub fn register_monitor(env: Env, ward: Address, admin: Address) -> Result<(), GuardianError> {
+        Self::require_init(&env)?;
+        admin.require_auth();
+
+        let key = DataKey::Ward(ward.clone());
+        if env.storage().persistent().has(&key) {
+            return Err(GuardianError::WardAlreadyRegistered);
+        }
+
+        let record = WardRecord {
+            address: ward.clone(),
+            registered_admin: admin.clone(),
+            pause_enabled: false,
             in_lockdown: false,
             hold_until: 0,
             last_tripwire_id: 0,
@@ -431,12 +469,15 @@ impl GuardianContract {
         }
 
         let hold_until = ledger.saturating_add(tw.hold_ledgers);
-        ward_client.pause(&env.current_contract_address(), &hold_until);
+        if record.pause_enabled {
+            ward_client.pause(&env.current_contract_address(), &hold_until);
+        }
 
         record.in_lockdown = true;
         record.hold_until = hold_until;
         record.last_tripwire_id = tripwire_id;
         env.storage().persistent().set(&ward_key, &record);
+        env.storage().persistent().extend_ttl(&ward_key, 17_280, 518_400);
 
         LockdownFiredEvent {
             ward,
@@ -469,12 +510,15 @@ impl GuardianContract {
             return Err(GuardianError::HoldActive);
         }
 
-        let ward_client = WardClient::new(&env, &ward);
-        ward_client.unpause(&record.registered_admin);
+        if record.pause_enabled {
+            let ward_client = WardClient::new(&env, &ward);
+            ward_client.unpause(&record.registered_admin);
+        }
 
         record.in_lockdown = false;
         record.hold_until = 0;
         env.storage().persistent().set(&ward_key, &record);
+        env.storage().persistent().extend_ttl(&ward_key, 17_280, 518_400);
 
         AllClearFiredEvent {
             ward,
@@ -872,5 +916,52 @@ mod test {
         // Real Ward admin succeeds
         guardian.register_ward(&new_ward_id, &admin);
         assert_eq!(guardian.get_ward(&new_ward_id).registered_admin, admin);
+    }
+
+    #[test]
+    fn monitor_only_ward_rechecks_and_emits_alert_without_pausing() {
+        let (env, _owner, admin, watcher, _attacker, _ward_id, _ward, guardian, oracle) = setup();
+        let external_contract = Address::generate(&env);
+
+        // Register an arbitrary already-deployed contract in Monitor-only mode (no pause hook)
+        guardian.register_monitor(&external_contract, &admin);
+        let rec = guardian.get_ward(&external_contract);
+        assert!(!rec.pause_enabled);
+
+        // Add SEP-40 OracleDeviation tripwire (>20% in 10 ledgers, hold 10)
+        guardian.add_oracle_tripwire(
+            &external_contract,
+            &3,
+            &TripwireKind::OracleDeviation,
+            &oracle.address,
+            &symbol_short!("USTRY"),
+            &2000,
+            &10,
+            &10,
+        );
+
+        // Fake report while price is flat -> rejected on-chain
+        assert_eq!(
+            guardian.report(&watcher, &external_contract, &3),
+            ReportOutcome::Rejected
+        );
+
+        // Real 10x spike -> confirmed on-chain without calling pause() on external_contract
+        env.ledger().set_sequence_number(102);
+        env.ledger().set_timestamp(1_010);
+        oracle.push_price(
+            &OracleAsset::Other(symbol_short!("USTRY")),
+            &10_0000_0000_0000_00,
+        );
+        assert_eq!(
+            guardian.report(&watcher, &external_contract, &3),
+            ReportOutcome::Lockdown
+        );
+        assert!(guardian.get_ward(&external_contract).in_lockdown);
+
+        // After hold, admin can clear alert state without calling unpause()
+        env.ledger().set_sequence_number(112);
+        guardian.all_clear(&external_contract);
+        assert!(!guardian.get_ward(&external_contract).in_lockdown);
     }
 }

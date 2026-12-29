@@ -20,31 +20,33 @@ Warden is built around one invariant: **the guardian never trusts an off-chain w
 | --- | --- | --- |
 | `guardian` | `init(owner)` | `owner.require_auth()`, single initialization |
 | `guardian` | `add_watcher` / `remove_watcher` | Guardian `owner` only |
-| `guardian` | `register_ward(ward, admin)` | `admin.require_auth()` and `ward.admin() == admin` |
+| `guardian` | `register_ward(ward, admin)` | `admin.require_auth()` and `ward.admin() == admin` (Active Lockdown) |
+| `guardian` | `register_monitor(ward, admin)` | `admin.require_auth()` (Monitor-only, never calls `pause()` or `unpause()`) |
 | `guardian` | `add_tripwire` / `add_oracle_tripwire` | Ward's `registered_admin` only |
 | `guardian` | `report(watcher, ward, tripwire_id)` | Allowlisted `watcher.require_auth()` + on-chain re-check |
 | `guardian` | `all_clear(ward)` | Ward's `registered_admin` only, after `hold_until` |
 | `ward` | `pause(caller, hold_until)` | Configured `guardian` contract only |
 | `ward` | `unpause(caller)` | Ward `admin` only, after `hold_until` |
+| `ward` | `set_guardian(new_guardian)` | Ward `admin` only, while not paused (optional detach/rotate) |
 
 ## Internal Security Review and Test Coverage
 
-All smart contracts (`contracts/guardian`, `contracts/ward`, `contracts/oracle`) are tested with `cargo test --workspace` (11/11 passing), covering:
+All smart contracts (`contracts/guardian`, `contracts/ward`, `contracts/oracle`) are tested with `cargo test --workspace` (12/12 passing), covering:
 
 - Fake report rejection across `VaultDrain`, `AdminChange`, `OracleDeviation`, and `OracleStale`
 - Full vault drain to zero TVL still triggering `VaultDrain`
 - Unauthorized watcher rejection (`WatcherNotAllowed`)
-- Registration front-running rejection (`register_ward` verifies `ward.admin() == admin`)
+- Registration front-running rejection (`register_ward` verifies `ward.admin() == admin` on-chain)
+- Monitor-only registration (`register_monitor`) re-checking on-chain without calling `pause()` or `unpause()`
 - Duplicate report suppression during active hold (`IgnoredHoldActive`)
 - Premature unpause blocking during hold (`HoldActive`)
 - Pause authorization restricted to the guardian contract (`NotGuardian`)
 
 ## Testnet MVP Scope and Mainnet Hardening
 
-Warden is currently deployed on **Stellar Testnet only** for Stellar Hacks: Full Orbit. Before any mainnet deployment:
+Warden is currently deployed on **Stellar Testnet** (`CDGDVDU4LGMBETANA4ASOAST5HNQZCOEEQTXEH6WTVA2MU62USD47AD5`), including on-chain `ward.admin()` verification on `register_ward`, automatic persistent storage TTL extension, and `register_monitor` for non-upgradeable contracts. Before any mainnet deployment:
 
 - **Watcher set**: Testnet MVP uses an owner-managed watcher allowlist (`add_watcher`). Mainnet roadmap replaces this with staked watchers, slashing, and multi-watcher quorum.
-- **Testnet deployment note**: The currently live testnet guardian (`CAX2PQGS7FHYX3AGLWWZBE66SC5SBZHLMWP3PGDOBSV72UMQSLQ3EQ6B`) was deployed prior to the `register_ward` admin verification and persistent storage TTL extension added in `main`. Both hardenings are included in the source and test suite and will be part of the next contract deployment.
 - **Oracle asset types**: `add_oracle_tripwire` currently supports SEP-40 `Asset::Other(Symbol)` feeds (compatible with Reflector symbol feeds). `Asset::Stellar(Address)` support is planned before mainnet.
 - **External audit**: Warden has not yet undergone an independent third-party audit. An external Soroban security review is required prior to mainnet launch.
 

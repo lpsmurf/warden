@@ -773,6 +773,7 @@ function renderStatusBanner(
   latestLedger: number,
   okTripwiresCount: number,
   totalConfigured: number,
+  pauseEnabled: boolean,
   latestLockdown: { kind: TripwireKind | null; ledger: number; txHash: string } | null,
   explorerUrl: string
 ): void {
@@ -811,7 +812,7 @@ function renderStatusBanner(
     banner.hidden = false;
     banner.className = "alert-strip lockdown";
     alertDot.className = "status-dot danger";
-    title.textContent = "Lockdown fired";
+    title.textContent = pauseEnabled ? "Lockdown fired" : "Alert fired";
     const remLedgers = Math.max(0, holdUntil - latestLedger);
     const holdText =
       remLedgers > 0
@@ -824,10 +825,10 @@ function renderStatusBanner(
       : "";
     sub.innerHTML = `${escapeHtml(kindLabel)} · ledger ${lockLedger} · ${escapeHtml(holdText)}${txPart}`;
     inlineDot.className = "status-dot danger";
-    inlineText.textContent = "In lockdown";
+    inlineText.textContent = pauseEnabled ? "In lockdown" : "Alert active";
     railPill.className = "ward-state-pill lockdown";
     railDot.className = "status-dot danger";
-    railLabel.textContent = "In lockdown";
+    railLabel.textContent = pauseEnabled ? "In lockdown" : "Alert active";
     railSub.textContent = `${kindLabel} · ${holdText}`;
     return;
   }
@@ -839,21 +840,22 @@ function renderStatusBanner(
     inlineText.textContent = "No tripwires configured";
     railPill.className = "ward-state-pill";
     railDot.className = "status-dot";
-    railLabel.textContent = "No rules";
+    railLabel.textContent = pauseEnabled ? "No rules" : "Monitor-only";
     railSub.textContent = "Add a tripwire on the guardian to arm this Ward";
     return;
   }
 
   const allOk = okTripwiresCount === totalConfigured;
+  const modeLabel = pauseEnabled ? "Active lockdown" : "Monitor-only";
   inlineDot.className = allOk ? "status-dot accent" : "status-dot warn";
   inlineText.textContent = allOk
     ? `All ${totalConfigured} tripwire${totalConfigured === 1 ? "" : "s"} OK`
     : `${okTripwiresCount} of ${totalConfigured} tripwires OK`;
   railPill.className = allOk ? "ward-state-pill ok" : "ward-state-pill drilling";
   railDot.className = allOk ? "status-dot accent" : "status-dot warn";
-  railLabel.textContent = allOk ? "Armed" : "Attention";
+  railLabel.textContent = allOk ? (pauseEnabled ? "Armed" : "Monitor-only") : "Attention";
   railSub.textContent = allOk
-    ? `Watching ${totalConfigured} tripwire${totalConfigured === 1 ? "" : "s"} on Stellar testnet`
+    ? `${modeLabel} · ${totalConfigured} tripwire${totalConfigured === 1 ? "" : "s"} on testnet`
     : `${okTripwiresCount} of ${totalConfigured} tripwires OK on live check`;
 }
 
@@ -1276,13 +1278,19 @@ async function poll(config: DashboardConfig): Promise<void> {
         }
       : null;
 
+    const pauseEnabled = wardRecRaw ? wardRecRaw.pause_enabled !== false : true;
+    const isEffectivelyPaused = pauseEnabled
+      ? isPaused
+      : Boolean(wardRecRaw?.in_lockdown);
+
     // 1. Render Status Banner + Rail Status
     renderStatusBanner(
-      isPaused,
-      holdUntil,
+      isEffectivelyPaused,
+      holdUntil || Number(wardRecRaw?.hold_until ?? 0),
       latestLedger,
       okTripwiresCount,
       totalConfigured,
+      pauseEnabled,
       latestLockdown,
       config.explorerUrl
     );
@@ -1390,6 +1398,7 @@ async function runStreamAction(
       lastLatestLedger || 0,
       4,
       4,
+      true,
       null,
       currentConfig.explorerUrl
     );
