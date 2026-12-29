@@ -1393,6 +1393,7 @@ async function runStreamAction(
       0,
       lastLatestLedger || 0,
       4,
+      4,
       null,
       currentConfig.explorerUrl
     );
