@@ -776,6 +776,7 @@ function renderStatusBanner(
   holdUntil: number,
   latestLedger: number,
   okTripwiresCount: number,
+  totalConfigured: number,
   latestLockdown: { kind: TripwireKind | null; ledger: number; txHash: string } | null,
   explorerUrl: string
 ): void {
@@ -837,21 +838,27 @@ function renderStatusBanner(
 
   // Armed: hide the top alert strip and show quiet inline + rail status
   banner.hidden = true;
-  inlineDot.className =
-    okTripwiresCount === 4 ? "status-dot accent" : "status-dot warn";
-  inlineText.textContent =
-    okTripwiresCount === 4
-      ? "All 4 tripwires OK"
-      : `${okTripwiresCount} of 4 tripwires OK`;
-  railPill.className =
-    okTripwiresCount === 4 ? "ward-state-pill ok" : "ward-state-pill drilling";
-  railDot.className =
-    okTripwiresCount === 4 ? "status-dot accent" : "status-dot warn";
-  railLabel.textContent = okTripwiresCount === 4 ? "Armed" : "Attention";
-  railSub.textContent =
-    okTripwiresCount === 4
-      ? "Watching 4 tripwires on Stellar testnet"
-      : `${okTripwiresCount} of 4 tripwires OK on live check`;
+  if (totalConfigured === 0) {
+    inlineDot.className = "status-dot";
+    inlineText.textContent = "No tripwires configured";
+    railPill.className = "ward-state-pill";
+    railDot.className = "status-dot";
+    railLabel.textContent = "No rules";
+    railSub.textContent = "Add a tripwire on the guardian to arm this Ward";
+    return;
+  }
+
+  const allOk = okTripwiresCount === totalConfigured;
+  inlineDot.className = allOk ? "status-dot accent" : "status-dot warn";
+  inlineText.textContent = allOk
+    ? `All ${totalConfigured} tripwire${totalConfigured === 1 ? "" : "s"} OK`
+    : `${okTripwiresCount} of ${totalConfigured} tripwires OK`;
+  railPill.className = allOk ? "ward-state-pill ok" : "ward-state-pill drilling";
+  railDot.className = allOk ? "status-dot accent" : "status-dot warn";
+  railLabel.textContent = allOk ? "Armed" : "Attention";
+  railSub.textContent = allOk
+    ? `Watching ${totalConfigured} tripwire${totalConfigured === 1 ? "" : "s"} on Stellar testnet`
+    : `${okTripwiresCount} of ${totalConfigured} tripwires OK on live check`;
 }
 
 function renderTripwiresSection(
@@ -864,11 +871,13 @@ function renderTripwiresSection(
 ): void {
   let rangeStart = 0;
   let rangeEnd = 0;
+  const configuredKinds = new Set(tripwires.filter((t) => t.enabled).map((t) => t.kind));
 
   for (const kind of TRIPWIRE_ORDER) {
     const row = document.querySelector<HTMLElement>(`.tw-row[data-tw="${kind}"]`);
     if (!row) continue;
 
+    const isConfigured = configuredKinds.has(kind);
     const result = buildTripwireSquares(
       kind,
       latestLedger,
@@ -882,16 +891,21 @@ function renderTripwiresSection(
 
     const stateEl = row.querySelector<HTMLElement>("[data-tw-state]");
     if (stateEl) {
-      const isTripped = trippedMap[kind];
-      stateEl.textContent = isTripped ? "Tripped" : "OK";
-      stateEl.className = isTripped
-        ? "tw-state-badge tripped"
-        : "tw-state-badge ok";
+      if (!isConfigured) {
+        stateEl.textContent = "Not set";
+        stateEl.className = "tw-state-badge muted";
+      } else {
+        const isTripped = trippedMap[kind];
+        stateEl.textContent = isTripped ? "Tripped" : "OK";
+        stateEl.className = isTripped
+          ? "tw-state-badge tripped"
+          : "tw-state-badge ok";
+      }
     }
 
     const readingEl = row.querySelector<HTMLElement>("[data-tw-reading]");
     if (readingEl) {
-      readingEl.textContent = readingsMap[kind] ?? "--";
+      readingEl.textContent = isConfigured ? (readingsMap[kind] ?? "--") : "--";
     }
 
     const pctEl = row.querySelector<HTMLElement>(".tw-pct");
@@ -1178,14 +1192,27 @@ async function poll(config: DashboardConfig): Promise<void> {
       (oracleAgeSecs === null ? true : oracleAgeSecs > staleMaxSecs);
 
     // Populate live Ward telemetry rail
-    el("ward-tvl-val").textContent = `${formatTokenAmount(tvl)} ${config.tokenSymbol ?? "WUSDC"}`;
+    el("ward-tvl-val").textContent =
+      tvlRaw !== null
+        ? isDemoWard
+          ? `${formatTokenAmount(tvl)} ${config.tokenSymbol ?? "WUSDC"}`
+          : formatTokenAmount(tvl)
+        : "--";
     el("ward-oracle-val").textContent = oracleLast
       ? formatPrice(oracleLast.price, oracleDecimals)
       : "--";
     el("ward-oracle-age").textContent =
-      oracleAgeSecs !== null ? formatAge(oracleAgeSecs) : "no price";
-    el("ward-outflow-val").textContent = `${drainPct.toFixed(1)}%`;
-    el("ward-outflow-limit").textContent = `limit ${drainLimitPct.toFixed(0)}%`;
+      oracleAgeSecs !== null ? formatAge(oracleAgeSecs) : oracleId ? "no price" : "not configured";
+    el("ward-outflow-val").textContent =
+      outflowRaw !== null ? `${drainPct.toFixed(1)}%` : "--";
+    el("ward-outflow-limit").textContent = drainTw
+      ? `limit ${drainLimitPct.toFixed(0)}%`
+      : "not configured";
+
+    const drillCard = document.querySelector<HTMLElement>(".drill-card");
+    if (drillCard) {
+      drillCard.hidden = !isDemoWard;
+    }
 
     const railWardLink = el<HTMLAnchorElement>("rail-ward-link");
     railWardLink.textContent = shortAddr(wardId);
@@ -1212,7 +1239,11 @@ async function poll(config: DashboardConfig): Promise<void> {
           : `-- / ${staleMaxSecs}s`,
     };
 
-    const okTripwiresCount = TRIPWIRE_ORDER.filter((k) => !trippedMap[k]).length;
+    const configuredKinds = TRIPWIRE_ORDER.filter((k) =>
+      tripwires.some((t) => t.enabled && t.kind === k)
+    );
+    const totalConfigured = configuredKinds.length;
+    const okTripwiresCount = configuredKinds.filter((k) => !trippedMap[k]).length;
 
     // Fetch live RPC events + merge with snapshot (demo Ward only) + live drill events
     const { events: liveEvents, liveOk } = await fetchLiveEvents(
@@ -1255,6 +1286,7 @@ async function poll(config: DashboardConfig): Promise<void> {
       holdUntil,
       latestLedger,
       okTripwiresCount,
+      totalConfigured,
       latestLockdown,
       config.explorerUrl
     );

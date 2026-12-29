@@ -787,6 +787,12 @@ body {
   color: var(--lockdown);
 }
 
+.tw-state-badge.muted {
+  border-color: var(--border);
+  background: var(--surface-inset);
+  color: var(--muted);
+}
+
 .tw-pct {
   font-size: 12px;
   font-weight: 500;

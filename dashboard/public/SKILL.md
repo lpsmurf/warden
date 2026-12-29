@@ -184,6 +184,7 @@ Once registered, the Ward is automatically discovered on the Warden live app wit
 
 - **Live status page**: `https://warden.cefo.dev/app/?ward=<WARD_ID>`
 - **Telegram alerts**: Open `https://t.me/WardenREbot` and send `/watch <WARD_ID>` to receive live notifications for rejected fake reports, confirmed lockdowns, and all-clear unpauses.
+- **Watcher note (testnet MVP)**: The shared testnet guardian uses a watcher allowlist (`add_watcher`). Warden's allowlisted watcher automatically discovers and monitors every registered Ward; if you want to run your own watcher against `CAX2PQ...EQ6B`, share your watcher public key (`G...`) to be allowlisted, or deploy your own guardian from `github.com/mayorXBT/warden`.
 
 Add the live **Secured by Warden** badge (reads live on-chain state from the guardian and links straight to the protocol's status page):
 

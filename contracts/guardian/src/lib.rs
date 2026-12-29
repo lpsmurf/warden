@@ -246,9 +246,15 @@ impl GuardianContract {
     }
 
     /// Register a Ward contract with its expected admin address.
+    /// Verifies on-chain that `admin` matches `ward.admin()` to prevent registration front-running.
     pub fn register_ward(env: Env, ward: Address, admin: Address) -> Result<(), GuardianError> {
         Self::require_init(&env)?;
         admin.require_auth();
+
+        let ward_client = WardClient::new(&env, &ward);
+        if ward_client.admin() != admin {
+            return Err(GuardianError::NotWardAdmin);
+        }
 
         let key = DataKey::Ward(ward.clone());
         if env.storage().persistent().has(&key) {
@@ -264,6 +270,7 @@ impl GuardianContract {
             tripwire_ids: Vec::new(&env),
         };
         env.storage().persistent().set(&key, &record);
+        env.storage().persistent().extend_ttl(&key, 17_280, 518_400);
 
         let mut list: Vec<Address> = env
             .storage()
@@ -572,9 +579,11 @@ impl GuardianContract {
             asset_symbol,
         };
         env.storage().persistent().set(&tw_key, &tw);
+        env.storage().persistent().extend_ttl(&tw_key, 17_280, 518_400);
 
         record.tripwire_ids.push_back(id);
         env.storage().persistent().set(&ward_key, &record);
+        env.storage().persistent().extend_ttl(&ward_key, 17_280, 518_400);
 
         TripwireAddedEvent {
             ward,
@@ -845,5 +854,23 @@ mod test {
         assert_eq!(ward.tvl(), 0);
         assert_eq!(guardian.report(&watcher, &ward_id, &1), ReportOutcome::Lockdown);
         assert!(ward.is_paused());
+    }
+
+    #[test]
+    fn register_ward_rejects_non_admin_frontrun() {
+        let (env, _owner, admin, _watcher, attacker, _ward_id, _ward, guardian, _oracle) = setup();
+        let sac = env.register_stellar_asset_contract_v2(admin.clone());
+        let new_ward_id = env.register(WardContract, ());
+        let new_ward = WardContractClient::new(&env, &new_ward_id);
+        new_ward.init(&admin, &guardian.address, &sac.address(), &10);
+
+        // Attacker trying to front-run registration with their own address must fail
+        assert_eq!(
+            guardian.try_register_ward(&new_ward_id, &attacker),
+            Err(Ok(GuardianError::NotWardAdmin))
+        );
+        // Real Ward admin succeeds
+        guardian.register_ward(&new_ward_id, &admin);
+        assert_eq!(guardian.get_ward(&new_ward_id).registered_admin, admin);
     }
 }
