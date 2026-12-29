@@ -267,6 +267,30 @@
     return Err(WardError::Paused);
 }</code></pre>
             </div>
+            <p>
+              To let your protocol admin rotate or detach Warden later without needing our permission (blocked during an active lockdown), include a <code>set_guardian</code> setter:
+            </p>
+            <div class="code-card">
+              <div class="code-card-head">
+                <span class="code-card-label">Rotate or remove guardian (admin-only while not paused)</span>
+                <div class="code-card-actions">
+                  <span class="code-lang">rust</span>
+                  <button class="code-copy-btn" type="button">Copy</button>
+                </div>
+              </div>
+              <pre><code>pub fn set_guardian(env: Env, new_guardian: Option&lt;Address&gt;) -&gt; Result&lt;(), WardError&gt; {
+    let admin: Address = env.storage().instance().get(&amp;DataKey::Admin).ok_or(WardError::NotInitialized)?;
+    admin.require_auth();
+    if Self::is_paused(env.clone()) {
+        return Err(WardError::Paused);
+    }
+    match new_guardian {
+        Some(addr) =&gt; env.storage().instance().set(&amp;DataKey::Guardian, &amp;addr),
+        None =&gt; env.storage().instance().remove(&amp;DataKey::Guardian),
+    }
+    Ok(())
+}</code></pre>
+            </div>
           </section>
 
           <section class="doc-section">

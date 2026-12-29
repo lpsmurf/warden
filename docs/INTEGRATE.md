@@ -67,7 +67,27 @@ pub fn unpause(env: Env, caller: Address) -> Result<(), WardError> {
 pub fn is_paused(env: Env) -> bool {
     env.storage().instance().get(&DataKey::Paused).unwrap_or(false)
 }
+
+/// Optional: allow the Ward admin to rotate or detach Warden while not paused.
+pub fn set_guardian(env: Env, new_guardian: Option<Address>) -> Result<(), WardError> {
+    let admin: Address = env
+        .storage()
+        .instance()
+        .get(&DataKey::Admin)
+        .ok_or(WardError::NotInitialized)?;
+    admin.require_auth();
+    if Self::is_paused(env.clone()) {
+        return Err(WardError::Paused);
+    }
+    match new_guardian {
+        Some(addr) => env.storage().instance().set(&DataKey::Guardian, &addr),
+        None => env.storage().instance().remove(&DataKey::Guardian),
+    }
+    Ok(())
+}
 ```
+
+Including `set_guardian` lets your protocol admin rotate or remove Warden at any time during normal operation without needing permission from Warden, while still blocking removal mid-lockdown.
 
 Guard sensitive entrypoints (such as `withdraw`, `borrow`, or `deposit`) at the top of each function:
 

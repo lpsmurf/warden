@@ -9,6 +9,7 @@
 target/
 **/target/
 .soroban/
+**/test_snapshots/
 
 # Node / Web
 node_modules/
@@ -23,7 +24,6 @@ watcher/calls.json
 watcher/state.json
 watcher/.keepalive.pause
 deployments.local.json
-.scratch/
 
 # OS / Editor
 .DS_Store

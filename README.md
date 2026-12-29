@@ -10,7 +10,7 @@
     <a href="https://warden.cefo.dev/app/">Live app</a> ·
     <a href="https://t.me/WardenREbot">Telegram bot</a> ·
     <a href="https://warden.cefo.dev/docs/">Docs</a> ·
-    <a href="#how-it-works">How it works</a> ·
+    <a href="SECURITY.md">Security</a> ·
     <a href="#headline-drill">Drills</a> ·
     <a href="#testnet-deployment">Contracts</a>
   </p>
@@ -19,6 +19,7 @@
     <img src="https://img.shields.io/badge/Stellar-Testnet-22C55E?style=flat-square" alt="Stellar Testnet" />
     <img src="https://img.shields.io/badge/Soroban-Smart%20Contracts-141716?style=flat-square&labelColor=232826" alt="Soroban" />
     <img src="https://img.shields.io/badge/Protocol-30-141716?style=flat-square&labelColor=232826" alt="Protocol 30" />
+    <img src="https://img.shields.io/badge/License-MIT-141716?style=flat-square&labelColor=232826" alt="MIT License" />
   </p>
 </div>
 
@@ -37,11 +38,11 @@ On February 22, 2026, the YieldBlox DAO lending pool on Blend V2 lost ~$10.2M in
 
 Try Warden live on Stellar Testnet at **[warden.cefo.dev/app](https://warden.cefo.dev/app/)**.
 
-Click **Run oracle spike drill** to send a fake report (rejected on-chain), push a real 10x `USTRY/USD` oracle spike, and watch the guardian re-check on-chain and fire lockdown. Click **Reset** to clear the hold and re-arm.
+The live control room shows vault TVL (`WUSDC`), live SEP-40 `USTRY/USD` oracle price and freshness, all 4 tripwires with real-time readings against their thresholds, and chronological on-chain guardian calls. Click **Run oracle spike drill** to send a fake report (rejected on-chain), push a real 10x `USTRY/USD` oracle spike, and watch the guardian re-check on-chain and fire lockdown. Click **Reset** to clear the hold and re-arm.
 
-Any Ward registered on the guardian can be tracked on the hosted app via the Ward dropdown or `/app/?ward=<WARD_ID>`. Click **Alerts** (or message **[@WardenREbot](https://t.me/WardenREbot)** with `/watch <WARD_ID>`) for automatic Telegram notifications on lockdowns, rejected fake reports, and all clears.
+Any Ward registered on the guardian is auto-discovered in the Ward dropdown or via `/app/?ward=<WARD_ID>`. Click **Get "Secured by Warden" badge** to copy the HTML/Markdown badge for your site and README, or message **[@WardenREbot](https://t.me/WardenREbot)** with `/watch <WARD_ID>` for live Telegram alerts.
 
-![Warden live testnet demo](docs/assets/demo.png)
+![Warden live testnet control room](docs/assets/demo.png)
 
 ## Headline drill
 
@@ -72,38 +73,17 @@ flowchart LR
 
 Full 4-step guide with Rust snippets and CLI commands in **[docs/INTEGRATE.md](docs/INTEGRATE.md)** (or at **[warden.cefo.dev/docs](https://warden.cefo.dev/docs/)**):
 
-1. **Make your contract a Ward**: add `pause`, `unpause`, `is_paused`, and `admin` (plus `tvl` and `outflow_in_window` for `VaultDrain`).
+1. **Make your contract a Ward**: add `pause`, `unpause`, `is_paused`, `admin`, and optional `set_guardian` (plus `tvl` and `outflow_in_window` for `VaultDrain`).
 2. **Register with the guardian**: call `register_ward` and configure tripwires (`VaultDrain`, `AdminChange`, `OracleDeviation`, `OracleStale`).
-3. **Run a watcher & connect alerts**: point `watcher/` at the guardian (discovers Wards automatically; supports Discord, Slack, Telegram, and webhook alerts), or track your Ward directly at `warden.cefo.dev/app/?ward=<WARD_ID>` and subscribe via **[@WardenREbot](https://t.me/WardenREbot)** (`/watch <WARD_ID>`).
+3. **Track live & connect alerts**: open `warden.cefo.dev/app/?ward=<WARD_ID>`, copy your **Secured by Warden** badge, and subscribe via **[@WardenREbot](https://t.me/WardenREbot)** (`/watch <WARD_ID>`), or run `watcher/` yourself.
 4. **Recover after lockdown**: once the hold ends, the Ward admin calls `guardian.all_clear(ward)`.
 
-### Set it up with your AI agent
+### Set it up in 2 minutes with your AI coding agent
 
-Copy this prompt into your coding agent (Cursor, Claude Code, Codex, or similar) from inside your protocol's repo:
+Paste this into Cursor, Claude Code, Codex, or Antigravity from inside your Soroban repo (reads **[SKILL.md](skills/integrate-warden/SKILL.md)**):
 
 ```text
-I want to protect my Stellar Soroban contract with Warden (https://github.com/mayorXBT/warden).
-Read https://github.com/mayorXBT/warden/blob/main/docs/INTEGRATE.md fully before changing anything,
-and use only the functions, parameters and env vars it documents. Work on Stellar testnet first.
-
-1. Make my contract a Ward. Implement the WardInterface from the guide: pause, unpause,
-   is_paused and admin, plus tvl and outflow_in_window if my contract holds funds. Only the
-   guardian may call pause, only my admin may call unpause, and only after hold_until. Add the
-   is_paused check at the top of every sensitive entrypoint (withdraw, borrow, deposit, swap or
-   similar) and tell me which ones you guarded. Add tests for paused, hold active and unpause.
-2. Build and deploy the updated contract to testnet with stellar-cli.
-3. Register it with the Warden guardian using register_ward
-   (testnet guardian: CAX2PQGS7FHYX3AGLWWZBE66SC5SBZHLMWP3PGDOBSV72UMQSLQ3EQ6B).
-4. Add the tripwires that fit my protocol and explain your thresholds:
-   VaultDrain (kind 1) if it holds funds, AdminChange (kind 2) always,
-   OracleDeviation (kind 3) and OracleStale (kind 4) if it reads a SEP-40 price feed.
-5. Set up a watcher from the warden repo's watcher/ folder with GUARDIAN_CONTRACT_ID and
-   WATCHER_SECRET, and tell me the watcher's public key so it can be allowlisted with add_watcher.
-6. Give me a short summary: contract ID, tripwires and thresholds, the guarded functions, and the
-   exact all_clear command my admin runs after a lockdown.
-
-Never print, log or commit secret keys. Keep them in .env and make sure .env is gitignored.
-Ask me before deploying to mainnet or spending real funds.
+Read https://warden.cefo.dev/SKILL.md and integrate Warden into this Soroban contract on Stellar testnet.
 ```
 
 ## Quickstart (run the demo)
