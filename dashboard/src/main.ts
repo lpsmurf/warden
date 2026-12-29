@@ -1637,7 +1637,7 @@ async function boot(): Promise<void> {
   // Secured by Warden badge modal
   const badgeModal = el("badge-modal");
   const openBadgeModal = () => {
-    const wardId = currentWardId || config.wardContractId;
+    const wardId = activeWardId || config.wardContractId;
     const origin =
       window.location.hostname === "127.0.0.1" ||
       window.location.hostname === "localhost"
@@ -1653,7 +1653,8 @@ async function boot(): Promise<void> {
     el("badge-skill-code").textContent = `Read ${origin}/SKILL.md and integrate Warden into this Soroban contract on Stellar testnet.`;
 
     badgeModal.hidden = false;
-    animateSheetEntrance(badgeModal.querySelector(".modal-card"));
+    const modalCard = badgeModal.querySelector<HTMLElement>(".modal-card");
+    if (modalCard) animateSheetEntrance(modalCard);
   };
   const closeBadgeModal = () => {
     badgeModal.hidden = true;
